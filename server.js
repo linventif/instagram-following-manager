@@ -22,7 +22,7 @@ function getStats() {
 			COUNT(CASE WHEN keep IS NULL THEN 1 END) as pending,
 			COUNT(CASE WHEN followers IS NOT NULL THEN 1 END) as fetched
 		FROM profiles
-	`
+	`,
 		)
 		.get();
 }
@@ -37,7 +37,7 @@ function renderHTML(
 	search,
 	perPage,
 	sortBy,
-	sortDir
+	sortDir,
 ) {
 	// Helper to generate sort URL
 	const sortUrl = (col) => {
@@ -48,7 +48,7 @@ function renderHTML(
 			else newDir = 'desc';
 		}
 		return `/?filter=${filter}&search=${encodeURIComponent(
-			search
+			search,
 		)}&perPage=${perPage}&sort=${newDir ? col : ''}&dir=${newDir}`;
 	};
 
@@ -70,6 +70,11 @@ function renderHTML(
 	<title>Instagram Following Manager</title>
 	<style>
 		* { box-sizing: border-box; margin: 0; padding: 0; }
+		:root {
+			--header-height: 110px;
+			--mass-actions-height: 42px;
+			--table-header-top: 152px;
+		}
 		body {
 			font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 			background: #0f0f0f;
@@ -153,12 +158,20 @@ function renderHTML(
 			display: flex;
 			align-items: center;
 			gap: 15px;
+			position: sticky;
+			top: var(--header-height, 110px);
+			z-index: 90;
 		}
 		.selected-count { color: #888; font-size: 0.85rem; }
 		.selected-count strong { color: #fff; }
 		table {
 			width: 100%;
 			border-collapse: collapse;
+		}
+		thead {
+			position: sticky;
+			top: var(--table-header-top, 152px);
+			z-index: 50;
 		}
 		th {
 			background: #1a1a1a;
@@ -167,9 +180,6 @@ function renderHTML(
 			font-weight: 500;
 			color: #888;
 			border-bottom: 1px solid #333;
-			position: sticky;
-			top: 100px;
-			z-index: 50;
 			user-select: none;
 		}
 		th.sortable { cursor: pointer; }
@@ -285,6 +295,73 @@ function renderHTML(
 		.pagination-links a.active { background: #3b82f6; border-color: #3b82f6; }
 		.pagination-links a.disabled { opacity: 0.4; pointer-events: none; }
 		.date-cell { color: #666; font-size: 0.8rem; white-space: nowrap; }
+		
+		/* Column Resizing */
+		table { table-layout: fixed; }
+		th { position: relative; overflow: hidden; }
+		.resizer {
+			position: absolute;
+			top: 0;
+			right: 0;
+			width: 5px;
+			height: 100%;
+			cursor: col-resize;
+			background: transparent;
+			z-index: 10;
+		}
+		.resizer:hover, .resizer.resizing {
+			background: #3b82f6;
+		}
+		.resizer::after {
+			content: '';
+			position: absolute;
+			top: 50%;
+			right: 1px;
+			transform: translateY(-50%);
+			width: 3px;
+			height: 16px;
+			border-left: 1px solid #555;
+			border-right: 1px solid #555;
+		}
+		td { overflow: hidden; text-overflow: ellipsis; }
+		
+		/* Column Toggle Dropdown */
+		.column-toggle-wrapper { position: relative; }
+		.column-dropdown {
+			display: none;
+			position: absolute;
+			top: 100%;
+			right: 0;
+			margin-top: 5px;
+			background: #252525;
+			border: 1px solid #444;
+			border-radius: 8px;
+			padding: 10px;
+			min-width: 180px;
+			z-index: 200;
+			box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+		}
+		.column-dropdown.show { display: block; }
+		.column-dropdown label {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 5px 8px;
+			cursor: pointer;
+			border-radius: 4px;
+			font-size: 0.8rem;
+		}
+		.column-dropdown label:hover { background: #333; }
+		.column-dropdown input[type="checkbox"] { accent-color: #3b82f6; }
+		.column-dropdown .dropdown-actions {
+			display: flex;
+			gap: 5px;
+			margin-top: 8px;
+			padding-top: 8px;
+			border-top: 1px solid #444;
+		}
+		.column-dropdown .dropdown-actions button { flex: 1; padding: 4px 8px; font-size: 0.75rem; }
+		.col-hidden { display: none !important; }
 	</style>
 </head>
 <body>
@@ -301,30 +378,49 @@ function renderHTML(
 		<div class="toolbar">
 			<div class="toolbar-group">
 				<a href="/?filter=all&perPage=${perPage}" class="btn ${
-		filter === 'all' ? 'active' : ''
-	}">All</a>
+					filter === 'all' ? 'active' : ''
+				}">All</a>
 				<a href="/?filter=pending&perPage=${perPage}" class="btn ${
-		filter === 'pending' ? 'active' : ''
-	}">Pending</a>
+					filter === 'pending' ? 'active' : ''
+				}">Pending</a>
 				<a href="/?filter=keep&perPage=${perPage}" class="btn ${
-		filter === 'keep' ? 'active' : ''
-	}">Keep</a>
+					filter === 'keep' ? 'active' : ''
+				}">Keep</a>
 				<a href="/?filter=remove&perPage=${perPage}" class="btn ${
-		filter === 'remove' ? 'active' : ''
-	}">Remove</a>
+					filter === 'remove' ? 'active' : ''
+				}">Remove</a>
 				<a href="/?filter=fetched&perPage=${perPage}" class="btn ${
-		filter === 'fetched' ? 'active' : ''
-	}">With Data</a>
+					filter === 'fetched' ? 'active' : ''
+				}">With Data</a>
 			</div>
 			<input type="text" class="search-box" placeholder="Search username, bio..." value="${search}"
 				onkeypress="if(event.key==='Enter')window.location='/?filter=${filter}&search='+encodeURIComponent(this.value)+'&perPage=${perPage}'">
 			<select onchange="window.location='/?filter=${filter}&search=${encodeURIComponent(
-		search
-	)}&perPage='+this.value">
+				search,
+			)}&perPage='+this.value">
 				<option value="50" ${perPage === 50 ? 'selected' : ''}>50 / page</option>
 				<option value="100" ${perPage === 100 ? 'selected' : ''}>100 / page</option>
 				<option value="200" ${perPage === 200 ? 'selected' : ''}>200 / page</option>
 			</select>
+			<div class="column-toggle-wrapper">
+				<button class="btn" onclick="toggleColumnDropdown(event)">⚙️ Columns</button>
+				<div class="column-dropdown" id="columnDropdown">
+					<label><input type="checkbox" data-col="0" checked onchange="toggleColumn(0, this.checked)"> Checkbox</label>
+					<label><input type="checkbox" data-col="1" checked onchange="toggleColumn(1, this.checked)"> Avatar</label>
+					<label><input type="checkbox" data-col="2" checked onchange="toggleColumn(2, this.checked)"> Username</label>
+					<label><input type="checkbox" data-col="3" checked onchange="toggleColumn(3, this.checked)"> Bio</label>
+					<label><input type="checkbox" data-col="4" checked onchange="toggleColumn(4, this.checked)"> Followers</label>
+					<label><input type="checkbox" data-col="5" checked onchange="toggleColumn(5, this.checked)"> Following</label>
+					<label><input type="checkbox" data-col="6" checked onchange="toggleColumn(6, this.checked)"> Posts</label>
+					<label><input type="checkbox" data-col="7" checked onchange="toggleColumn(7, this.checked)"> Followed</label>
+					<label><input type="checkbox" data-col="8" checked onchange="toggleColumn(8, this.checked)"> Status</label>
+					<label><input type="checkbox" data-col="9" checked onchange="toggleColumn(9, this.checked)"> Actions</label>
+					<div class="dropdown-actions">
+						<button class="btn" onclick="showAllColumns()">Show All</button>
+						<button class="btn" onclick="resetColumnWidths()">Reset Widths</button>
+					</div>
+				</div>
+			</div>
 		</div>
 	</div>
 	<div class="mass-actions">
@@ -339,46 +435,56 @@ function renderHTML(
 		<table>
 			<thead>
 				<tr>
-					<th class="checkbox">
+					<th class="checkbox" data-col="0" style="width: 40px;">
 						<input type="checkbox" id="select-all" onchange="toggleSelectAll(this)" title="Select all">
+						<div class="resizer" onmousedown="startResize(event, 0)"></div>
 					</th>
-					<th class="avatar-cell"></th>
+					<th class="avatar-cell" data-col="1" style="width: 50px;">
+						<div class="resizer" onmousedown="startResize(event, 1)"></div>
+					</th>
 					<th class="user-cell sortable ${
 						sortBy === 'username' ? 'sorted' : ''
-					}" onclick="location.href='${sortUrl('username')}'">
+					}" data-col="2" style="width: 180px;" onclick="if(!window.isResizing) location.href='${sortUrl('username')}'">
 						Username ${sortIcon('username')}
+						<div class="resizer" onmousedown="startResize(event, 2)"></div>
 					</th>
 					<th class="bio-cell sortable ${
 						sortBy === 'bio' ? 'sorted' : ''
-					}" onclick="location.href='${sortUrl('bio')}'">
+					}" data-col="3" style="width: 250px;" onclick="if(!window.isResizing) location.href='${sortUrl('bio')}'">
 						Bio ${sortIcon('bio')}
+						<div class="resizer" onmousedown="startResize(event, 3)"></div>
 					</th>
 					<th class="num-cell sortable ${
 						sortBy === 'followers' ? 'sorted' : ''
-					}" onclick="location.href='${sortUrl('followers')}'">
+					}" data-col="4" style="width: 90px;" onclick="if(!window.isResizing) location.href='${sortUrl('followers')}'">
 						Followers ${sortIcon('followers')}
+						<div class="resizer" onmousedown="startResize(event, 4)"></div>
 					</th>
 					<th class="num-cell sortable ${
 						sortBy === 'following' ? 'sorted' : ''
-					}" onclick="location.href='${sortUrl('following')}'">
+					}" data-col="5" style="width: 90px;" onclick="if(!window.isResizing) location.href='${sortUrl('following')}'">
 						Following ${sortIcon('following')}
+						<div class="resizer" onmousedown="startResize(event, 5)"></div>
 					</th>
 					<th class="num-cell sortable ${
 						sortBy === 'posts' ? 'sorted' : ''
-					}" onclick="location.href='${sortUrl('posts')}'">
+					}" data-col="6" style="width: 70px;" onclick="if(!window.isResizing) location.href='${sortUrl('posts')}'">
 						Posts ${sortIcon('posts')}
+						<div class="resizer" onmousedown="startResize(event, 6)"></div>
 					</th>
 					<th class="date-cell sortable ${
 						sortBy === 'followed_at' ? 'sorted' : ''
-					}" onclick="location.href='${sortUrl('followed_at')}'">
+					}" data-col="7" style="width: 100px;" onclick="if(!window.isResizing) location.href='${sortUrl('followed_at')}'">
 						Followed ${sortIcon('followed_at')}
+						<div class="resizer" onmousedown="startResize(event, 7)"></div>
 					</th>
 					<th class="status-cell sortable ${
 						sortBy === 'keep' ? 'sorted' : ''
-					}" onclick="location.href='${sortUrl('keep')}'">
+					}" data-col="8" style="width: 90px;" onclick="if(!window.isResizing) location.href='${sortUrl('keep')}'">
 						Status ${sortIcon('keep')}
+						<div class="resizer" onmousedown="startResize(event, 8)"></div>
 					</th>
-					<th class="actions-cell">Actions</th>
+					<th class="actions-cell" data-col="9" style="width: 100px;">Actions</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -386,18 +492,18 @@ function renderHTML(
 					.map(
 						(p) => `
 					<tr id="row-${p.username}" class="${
-							p.keep === 0
-								? 'to-remove'
-								: p.keep === 1
+						p.keep === 0
+							? 'to-remove'
+							: p.keep === 1
 								? 'to-keep'
 								: ''
-						}">
-						<td class="checkbox">
+					}">
+						<td class="checkbox" data-col="0">
 							<input type="checkbox" class="row-select" data-username="${
 								p.username
 							}" onchange="updateSelection()">
 						</td>
-						<td class="avatar-cell">
+						<td class="avatar-cell" data-col="1">
 							${(() => {
 								const avatarSrc = p.local_avatar
 									? `/avatars/${p.local_avatar}`
@@ -410,7 +516,7 @@ function renderHTML(
 									: `<div class="avatar-placeholder">?</div>`;
 							})()}
 						</td>
-						<td class="user-cell">
+						<td class="user-cell" data-col="2">
 							<a class="username" href="https://instagram.com/${p.username}" target="_blank">
 								@${p.username}
 							</a>
@@ -420,32 +526,32 @@ function renderHTML(
 							</span>
 							<div class="full-name">${p.full_name || ''}</div>
 						</td>
-						<td class="bio-cell" title="${(p.bio || '')
+						<td class="bio-cell" data-col="3" title="${(p.bio || '')
 							.replace(/"/g, '&quot;')
 							.replace(/\n/g, ' ')}">${(p.bio || '').replace(
 							/\n/g,
-							' '
+							' ',
 						)}</td>
-						<td class="num-cell">${formatCount(p.followers)}</td>
-						<td class="num-cell">${formatCount(p.following)}</td>
-						<td class="num-cell">${p.posts ?? '-'}</td>
-						<td class="date-cell">${
+						<td class="num-cell" data-col="4">${formatCount(p.followers)}</td>
+						<td class="num-cell" data-col="5">${formatCount(p.following)}</td>
+						<td class="num-cell" data-col="6">${p.posts ?? '-'}</td>
+						<td class="date-cell" data-col="7">${
 							p.followed_at
 								? new Date(p.followed_at).toLocaleDateString()
 								: '-'
 						}</td>
-						<td class="status-cell">
+						<td class="status-cell" data-col="8">
 							<span class="status ${
 								p.keep === 1
 									? 'status-keep'
 									: p.keep === 0
-									? 'status-remove'
-									: 'status-pending'
+										? 'status-remove'
+										: 'status-pending'
 							}">
 								${p.keep === 1 ? 'Keep' : p.keep === 0 ? 'Remove' : 'Pending'}
 							</span>
 						</td>
-						<td class="actions-cell">
+						<td class="actions-cell" data-col="9">
 							<button class="btn btn-success" onclick="setStatus('${
 								p.username
 							}', 1)" title="Keep">✓</button>
@@ -454,7 +560,7 @@ function renderHTML(
 							}', 0)" title="Remove">✗</button>
 						</td>
 					</tr>
-				`
+				`,
 					)
 					.join('')}
 			</tbody>
@@ -462,21 +568,21 @@ function renderHTML(
 		<div class="pagination">
 			<div class="pagination-info">
 				Showing ${(page - 1) * perPage + 1} - ${Math.min(
-		page * perPage,
-		stats.total
-	)} of ${stats.total}
+					page * perPage,
+					stats.total,
+				)} of ${stats.total}
 			</div>
 			<div class="pagination-links">
 				<a href="/?filter=${filter}&page=1&search=${encodeURIComponent(
-		search
-	)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
-		page <= 1 ? 'disabled' : ''
-	}">«</a>
+					search,
+				)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
+					page <= 1 ? 'disabled' : ''
+				}">«</a>
 				<a href="/?filter=${filter}&page=${page - 1}&search=${encodeURIComponent(
-		search
-	)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
-		page <= 1 ? 'disabled' : ''
-	}">‹</a>
+					search,
+				)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
+					page <= 1 ? 'disabled' : ''
+				}">‹</a>
 				${Array.from({ length: Math.min(7, totalPages) }, (_, i) => {
 					let p;
 					if (totalPages <= 7) p = i + 1;
@@ -484,21 +590,21 @@ function renderHTML(
 					else if (page >= totalPages - 3) p = totalPages - 6 + i;
 					else p = page - 3 + i;
 					return `<a href="/?filter=${filter}&page=${p}&search=${encodeURIComponent(
-						search
+						search,
 					)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
 						p === page ? 'active' : ''
 					}">${p}</a>`;
 				}).join('')}
 				<a href="/?filter=${filter}&page=${page + 1}&search=${encodeURIComponent(
-		search
-	)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
-		page >= totalPages ? 'disabled' : ''
-	}">›</a>
+					search,
+				)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
+					page >= totalPages ? 'disabled' : ''
+				}">›</a>
 				<a href="/?filter=${filter}&page=${totalPages}&search=${encodeURIComponent(
-		search
-	)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
-		page >= totalPages ? 'disabled' : ''
-	}">»</a>
+					search,
+				)}&perPage=${perPage}&sort=${sortBy}&dir=${sortDir}" class="${
+					page >= totalPages ? 'disabled' : ''
+				}">»</a>
 			</div>
 		</div>
 	</div>
@@ -544,6 +650,141 @@ function renderHTML(
 			});
 			location.reload();
 		}
+
+		// ===== Column Resizing =====
+		let currentResizer = null;
+		let startX = 0;
+		let startWidth = 0;
+		window.isResizing = false;
+
+		function startResize(e, colIndex) {
+			e.preventDefault();
+			e.stopPropagation();
+			window.isResizing = true;
+			currentResizer = colIndex;
+			const th = document.querySelector('th[data-col="' + colIndex + '"]');
+			startX = e.pageX;
+			startWidth = th.offsetWidth;
+			e.target.classList.add('resizing');
+			document.addEventListener('mousemove', doResize);
+			document.addEventListener('mouseup', stopResize);
+			document.body.style.cursor = 'col-resize';
+			document.body.style.userSelect = 'none';
+		}
+
+		function doResize(e) {
+			if (currentResizer === null) return;
+			const diff = e.pageX - startX;
+			const newWidth = Math.max(30, startWidth + diff);
+			const th = document.querySelector('th[data-col="' + currentResizer + '"]');
+			th.style.width = newWidth + 'px';
+		}
+
+		function stopResize(e) {
+			if (currentResizer !== null) {
+				const th = document.querySelector('th[data-col="' + currentResizer + '"]');
+				const resizer = th.querySelector('.resizer');
+				if (resizer) resizer.classList.remove('resizing');
+				saveColumnWidths();
+			}
+			currentResizer = null;
+			document.removeEventListener('mousemove', doResize);
+			document.removeEventListener('mouseup', stopResize);
+			document.body.style.cursor = '';
+			document.body.style.userSelect = '';
+			setTimeout(() => { window.isResizing = false; }, 100);
+		}
+
+		function saveColumnWidths() {
+			const widths = {};
+			document.querySelectorAll('th[data-col]').forEach(th => {
+				widths[th.dataset.col] = th.offsetWidth;
+			});
+			localStorage.setItem('columnWidths', JSON.stringify(widths));
+		}
+
+		function loadColumnWidths() {
+			try {
+				const widths = JSON.parse(localStorage.getItem('columnWidths') || '{}');
+				Object.entries(widths).forEach(([col, width]) => {
+					const th = document.querySelector('th[data-col="' + col + '"]');
+					if (th) th.style.width = width + 'px';
+				});
+			} catch (e) {}
+		}
+
+		function resetColumnWidths() {
+			localStorage.removeItem('columnWidths');
+			location.reload();
+		}
+
+		// ===== Column Visibility =====
+		function toggleColumnDropdown(e) {
+			e.stopPropagation();
+			document.getElementById('columnDropdown').classList.toggle('show');
+		}
+
+		document.addEventListener('click', () => {
+			document.getElementById('columnDropdown').classList.remove('show');
+		});
+
+		function toggleColumn(colIndex, visible) {
+			const cells = document.querySelectorAll('[data-col="' + colIndex + '"]');
+			cells.forEach(cell => {
+				if (visible) cell.classList.remove('col-hidden');
+				else cell.classList.add('col-hidden');
+			});
+			saveColumnVisibility();
+		}
+
+		function saveColumnVisibility() {
+			const visibility = {};
+			document.querySelectorAll('.column-dropdown input[data-col]').forEach(cb => {
+				visibility[cb.dataset.col] = cb.checked;
+			});
+			localStorage.setItem('columnVisibility', JSON.stringify(visibility));
+		}
+
+		function loadColumnVisibility() {
+			try {
+				const visibility = JSON.parse(localStorage.getItem('columnVisibility') || '{}');
+				Object.entries(visibility).forEach(([col, visible]) => {
+					const cb = document.querySelector('.column-dropdown input[data-col="' + col + '"]');
+					if (cb) {
+						cb.checked = visible;
+						if (!visible) toggleColumn(parseInt(col), false);
+					}
+				});
+			} catch (e) {}
+		}
+
+		function showAllColumns() {
+			document.querySelectorAll('.column-dropdown input[data-col]').forEach(cb => {
+				cb.checked = true;
+				toggleColumn(parseInt(cb.dataset.col), true);
+			});
+		}
+
+		// Calculate and set correct sticky positions
+		function updateStickyPositions() {
+			const header = document.querySelector('.header');
+			const massActions = document.querySelector('.mass-actions');
+			if (header && massActions) {
+				const headerHeight = header.offsetHeight;
+				const massActionsHeight = massActions.offsetHeight;
+				document.documentElement.style.setProperty('--header-height', headerHeight + 'px');
+				document.documentElement.style.setProperty('--mass-actions-height', massActionsHeight + 'px');
+				document.documentElement.style.setProperty('--table-header-top', (headerHeight + massActionsHeight) + 'px');
+			}
+		}
+
+		// Initialize on page load
+		document.addEventListener('DOMContentLoaded', () => {
+			loadColumnWidths();
+			loadColumnVisibility();
+			updateStickyPositions();
+		});
+		window.addEventListener('resize', updateStickyPositions);
 	</script>
 </body>
 </html>`;
@@ -585,7 +826,7 @@ const server = Bun.serve({
 		if (url.pathname === '/api/mass-status' && req.method === 'POST') {
 			const { usernames, status } = await req.json();
 			const stmt = db.prepare(
-				'UPDATE profiles SET keep = ? WHERE username = ?'
+				'UPDATE profiles SET keep = ? WHERE username = ?',
 			);
 			for (const username of usernames) {
 				stmt.run(status, username);
@@ -594,7 +835,7 @@ const server = Bun.serve({
 				JSON.stringify({ ok: true, count: usernames.length }),
 				{
 					headers: { 'Content-Type': 'application/json' },
-				}
+				},
 			);
 		}
 
@@ -642,8 +883,8 @@ const server = Bun.serve({
 					sortDir === 'desc'
 						? 'CASE WHEN ' + sortBy + ' IS NULL THEN 1 ELSE 0 END, '
 						: 'CASE WHEN ' +
-						  sortBy +
-						  ' IS NULL THEN 0 ELSE 1 END, ';
+							sortBy +
+							' IS NULL THEN 0 ELSE 1 END, ';
 				orderClause = `ORDER BY ${nullsLast}${sortBy} ${sortDir.toUpperCase()}`;
 			} else {
 				orderClause =
@@ -662,7 +903,7 @@ const server = Bun.serve({
 				${whereClause}
 				${orderClause}
 				LIMIT ${perPage} OFFSET ${(page - 1) * perPage}
-			`
+			`,
 				)
 				.all();
 
@@ -678,9 +919,9 @@ const server = Bun.serve({
 					search,
 					perPage,
 					sortBy,
-					sortDir
+					sortDir,
 				),
-				{ headers: { 'Content-Type': 'text/html' } }
+				{ headers: { 'Content-Type': 'text/html' } },
 			);
 		}
 
