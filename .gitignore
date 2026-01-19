@@ -1,0 +1,44 @@
+# Database
+following.db
+following.db-shm
+following.db-wal
+
+# Downloaded avatars
+avatars/
+
+# Instagram export data (personal data)
+ads_information/
+apps_and_websites_off_of_instagram/
+connections/
+logged_information/
+media/
+personal_information/
+preferences/
+security_and_login_information/
+your_instagram_activity/
+
+# Cache files
+*.json
+!package.json
+
+# Environment
+.env
+.env.local
+
+# Node
+node_modules/
+bun.lockb
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Output files
+following_list.csv
+followers_cache.json
