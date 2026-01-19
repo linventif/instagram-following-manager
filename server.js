@@ -324,6 +324,7 @@ function renderHTML(
 			border-right: 1px solid #555;
 		}
 		td { overflow: hidden; text-overflow: ellipsis; }
+		td.avatar-cell { overflow: visible; }
 		
 		/* Column Toggle Dropdown */
 		.column-toggle-wrapper { position: relative; }
