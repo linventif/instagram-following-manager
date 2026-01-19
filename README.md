@@ -2,6 +2,8 @@
 
 A tool to analyze and manage your Instagram following list. Review who you follow, see their stats, and decide who to keep or remove.
 
+![Dashboard Screenshot](image.png)
+
 ## Features
 
 -   📊 Parse your Instagram data export to list all accounts you follow
