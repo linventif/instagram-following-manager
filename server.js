@@ -15,7 +15,7 @@ function getStats() {
 	return db
 		.query(
 			`
-		SELECT 
+		SELECT
 			COUNT(*) as total,
 			COUNT(CASE WHEN keep = 1 THEN 1 END) as kept,
 			COUNT(CASE WHEN keep = 0 THEN 1 END) as removed,
@@ -70,9 +70,9 @@ function renderHTML(
 	<title>Instagram Following Manager</title>
 	<style>
 		* { box-sizing: border-box; margin: 0; padding: 0; }
-		body { 
+		body {
 			font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-			background: #0f0f0f; 
+			background: #0f0f0f;
 			color: #e0e0e0;
 			font-size: 14px;
 		}
@@ -241,9 +241,9 @@ function renderHTML(
 		.badge-verified { color: #3b82f6; }
 		.badge-private { color: #888; }
 		.full-name { color: #666; font-size: 0.8rem; }
-		.bio-cell { 
-			max-width: 300px; 
-			color: #888; 
+		.bio-cell {
+			max-width: 300px;
+			color: #888;
 			font-size: 0.8rem;
 			white-space: nowrap;
 			overflow: hidden;
@@ -316,7 +316,7 @@ function renderHTML(
 		filter === 'fetched' ? 'active' : ''
 	}">With Data</a>
 			</div>
-			<input type="text" class="search-box" placeholder="Search username, bio..." value="${search}" 
+			<input type="text" class="search-box" placeholder="Search username, bio..." value="${search}"
 				onkeypress="if(event.key==='Enter')window.location='/?filter=${filter}&search='+encodeURIComponent(this.value)+'&perPage=${perPage}'">
 			<select onchange="window.location='/?filter=${filter}&search=${encodeURIComponent(
 		search
@@ -339,8 +339,10 @@ function renderHTML(
 		<table>
 			<thead>
 				<tr>
-					<th class="checkbox"></th>
-					<th class="avatar-cell">Photo</th>
+					<th class="checkbox">
+						<input type="checkbox" id="select-all" onchange="toggleSelectAll(this)" title="Select all">
+					</th>
+					<th class="avatar-cell"></th>
 					<th class="user-cell sortable ${
 						sortBy === 'username' ? 'sorted' : ''
 					}" onclick="location.href='${sortUrl('username')}'">
@@ -503,16 +505,17 @@ function renderHTML(
 	<script>
 		function updateSelection() {
 			const checkboxes = document.querySelectorAll('.row-select:checked');
+			const allCheckboxes = document.querySelectorAll('.row-select');
 			document.getElementById('selectedCount').textContent = checkboxes.length;
-			document.getElementById('selectAll').checked = 
-				checkboxes.length === document.querySelectorAll('.row-select').length;
+			document.getElementById('select-all').checked =
+				checkboxes.length === allCheckboxes.length && allCheckboxes.length > 0;
 		}
-		
-		function toggleSelectAll(checked) {
-			document.querySelectorAll('.row-select').forEach(cb => cb.checked = checked);
+
+		function toggleSelectAll(el) {
+			document.querySelectorAll('.row-select').forEach(cb => cb.checked = el.checked);
 			updateSelection();
 		}
-		
+
 		async function setStatus(username, status) {
 			await fetch('/api/status', {
 				method: 'POST',
@@ -527,13 +530,13 @@ function renderHTML(
 			statusCell.className = 'status ' + (status === 1 ? 'status-keep' : status === 0 ? 'status-remove' : 'status-pending');
 			statusCell.textContent = status === 1 ? 'Keep' : status === 0 ? 'Remove' : 'Pending';
 		}
-		
+
 		async function massAction(status) {
 			const selected = Array.from(document.querySelectorAll('.row-select:checked'))
 				.map(cb => cb.dataset.username);
 			if (selected.length === 0) return alert('No profiles selected');
 			if (!confirm(\`Set \${selected.length} profiles to \${status === 1 ? 'KEEP' : status === 0 ? 'REMOVE' : 'RESET'}?\`)) return;
-			
+
 			await fetch('/api/mass-status', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
@@ -655,7 +658,7 @@ const server = Bun.serve({
 			const profiles = db
 				.query(
 					`
-				SELECT * FROM profiles 
+				SELECT * FROM profiles
 				${whereClause}
 				${orderClause}
 				LIMIT ${perPage} OFFSET ${(page - 1) * perPage}
